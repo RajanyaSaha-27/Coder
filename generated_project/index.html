@@ -3,34 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SimpleTodoApp</title>
-    <link rel="stylesheet" href="styles.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Counter App</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header>
-        <h1>SimpleTodoApp</h1>
+        <h1>Simple Counter App</h1>
     </header>
-
     <main>
-        <section aria-label="Add new task">
-            <input type="text" id="new-task-input" placeholder="What needs to be done?" autocomplete="off" aria-label="New task input">
+        <section class="counter">
+            <label for="userInput">Enter a number:</label>
+            <input type="number" id="userInput" placeholder="0" />
+            <div class="display">
+                <p>Current Count: <span id="countDisplay">0</span></p>
+            </div>
+            <div class="controls">
+                <button id="decrementBtn">- Decrement</button>
+                <button id="incrementBtn">+ Increment</button>
+            </div>
         </section>
-        <ul id="task-list" aria-live="polite" aria-label="Task list">
-            <!-- Task items will be injected here by JavaScript -->
-        </ul>
     </main>
-
     <footer>
-        <span id="items-left" aria-live="polite">0 items left</span>
-        <div id="filters" role="group" aria-label="Filter tasks">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="active" aria-pressed="false">Active</button>
-            <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
-        </div>
-        <button type="button" id="clear-completed">Clear completed</button>
+        <p>&copy; 2024 Simple Counter App</p>
     </footer>
-
-    <script src="app.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
