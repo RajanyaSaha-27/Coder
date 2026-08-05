@@ -9,8 +9,9 @@
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-blue?style=flat-square)](https://www.langchain.com/langgraph)
 [![LangChain](https://img.shields.io/badge/LangChain-Agent_Framework-00A67E?style=flat-square)](https://www.langchain.com/)
-[![Groq](https://img.shields.io/badge/Groq-GPT--OSS--120B-F55036?style=flat-square)](https://groq.com/)
+[![Multi-LLM](https://img.shields.io/badge/AI-Multi--LLM-purple?style=flat-square)](#-multi-llm-support)
 [![Pydantic](https://img.shields.io/badge/Pydantic-Structured_Output-E92063?style=flat-square)](https://docs.pydantic.dev/)
+[![GitHub](https://img.shields.io/badge/GitHub-Automatic_Publishing-181717?style=flat-square&logo=github)](https://github.com/)
 [![License](https://img.shields.io/badge/License-MIT-success?style=flat-square)](LICENSE)
 
 <br>
@@ -29,11 +30,13 @@
 
 Unlike traditional AI coding assistants that simply generate code in one response, **Coder simulates an entire professional software engineering team**.
 
-Each agent has a dedicated responsibility—from understanding requirements to planning, architecture design, implementation, code review, debugging, execution, testing, and iterative refinement.
+Each agent has a dedicated responsibility—from understanding requirements to planning, architecture design, implementation, code review, debugging, execution, testing, iterative refinement, and final project publishing.
 
 The entire workflow is coordinated using **LangGraph**, allowing every agent to communicate through structured state transitions rather than isolated prompts.
 
 Instead of asking one large language model to perform every task, Coder decomposes software development into independent responsibilities, resulting in a more reliable, scalable, and maintainable autonomous development pipeline.
+
+Coder can now take a project from a **single natural language idea to a generated, reviewed, tested, and GitHub-published software project** with minimal human intervention.
 
 ---
 
@@ -50,6 +53,9 @@ Coder replaces a monolithic AI assistant with a collaborative team of specialize
 - Fixer Agent
 - Executor Agent
 - Tester Agent
+- Publisher Agent
+
+Each agent performs a specialized engineering responsibility within the workflow.
 
 ---
 
@@ -57,11 +63,21 @@ Coder replaces a monolithic AI assistant with a collaborative team of specialize
 
 Instead of directly generating source code, the Planner Agent first converts user requirements into structured engineering specifications using strongly typed Pydantic models.
 
+This provides the rest of the workflow with a clear understanding of:
+
+- Project requirements
+- Features
+- Technology stack
+- Expected functionality
+- Development objectives
+
 ---
 
 ### 🏗 Intelligent Project Architecture
 
-Automatically determines:
+The Architect Agent transforms the high-level plan into an implementation blueprint.
+
+It automatically determines:
 
 - Project structure
 - Required files
@@ -78,7 +94,15 @@ before any code generation begins.
 
 Rather than generating the entire project at once, the Coder Agent builds software incrementally.
 
-Each implementation task is completed independently while maintaining awareness of previously generated files.
+Each implementation task is completed independently while maintaining awareness of the existing project files.
+
+This allows Coder to:
+
+- Generate projects file-by-file
+- Read previously generated files
+- Modify existing files when necessary
+- Maintain consistency between components
+- Build actual software inside the filesystem
 
 ---
 
@@ -96,6 +120,8 @@ Supported tools include:
 - `get_current_directory()`
 - `run_cmd()`
 
+This allows the AI agents to work with real project files during development.
+
 ---
 
 ### 🔍 Autonomous Code Review
@@ -111,25 +137,46 @@ The Reviewer Agent validates:
 - Architectural consistency
 - Best practices
 
+Instead of blindly accepting generated code, Coder introduces an independent review stage before execution and testing.
+
 ---
 
 ### 🔧 Self-Healing Development Loop
 
-If issues are detected, the Fixer Agent automatically modifies only the affected files instead of regenerating the entire project.
+If issues are detected during review, the Fixer Agent automatically modifies the affected files instead of regenerating the entire project.
 
-This significantly reduces unnecessary computation while preserving working functionality.
+This enables targeted repair while:
+
+- Preserving existing functionality
+- Reducing unnecessary regeneration
+- Saving tokens and computation
+- Improving overall project reliability
+
+The project can move repeatedly through:
+
+```text
+Reviewer
+   ↓
+Fixer
+   ↓
+Reviewer
+```
+
+until the review stage is successfully completed or the retry limit is reached.
 
 ---
 
-### ⚙ Intelligent Execution
+### ⚙️ Intelligent Execution
 
-Depending on the detected technology stack, Coder automatically decides how to validate the generated project.
+Depending on the detected technology stack, Coder automatically determines how the generated project should be validated.
 
-Current support includes:
+Current workflow support includes:
 
 - Python projects
 - React projects
 - Static HTML/CSS/JavaScript projects
+
+The Executor Agent uses subprocess-based execution where applicable and intelligently handles projects that do not require traditional execution.
 
 ---
 
@@ -144,7 +191,61 @@ Testing considers:
 - Execution results
 - Overall implementation quality
 
-instead of merely checking syntax.
+Instead of merely checking whether code exists or whether syntax is valid, the Tester Agent evaluates whether the generated project actually satisfies the intended requirements.
+
+---
+
+### 🚀 Automatic GitHub Publishing
+
+Once the generated project successfully passes the validation pipeline, the Publisher Agent handles the final delivery stage.
+
+The Publisher Agent can:
+
+- Initialize a Git repository
+- Stage generated project files
+- Create a Git commit
+- Configure the main branch
+- Push the project to GitHub
+
+This allows Coder to complete the complete lifecycle:
+
+```text
+Idea
+ ↓
+Plan
+ ↓
+Build
+ ↓
+Review
+ ↓
+Fix
+ ↓
+Execute
+ ↓
+Test
+ ↓
+Publish
+```
+
+The generated project is therefore not only created locally but can also be automatically published as a Git repository.
+
+---
+
+### 🔀 Multi-LLM Support
+
+Coder is designed to work with **multiple LLM models/providers** instead of being tightly coupled to a single model.
+
+Different agents can be configured to use different models depending on their responsibilities.
+
+This provides:
+
+- Model flexibility
+- Easier experimentation
+- Provider independence
+- Agent-specific model selection
+- Better adaptability as new models become available
+
+The architecture allows individual models to be replaced without redesigning the entire multi-agent workflow.
 
 ---
 
@@ -172,7 +273,8 @@ This enables:
 - Agent collaboration
 - Retry mechanisms
 - Self-healing loops
-- Future scalability
+- Stateful execution
+- Scalable workflow design
 
 ---
 
@@ -203,17 +305,24 @@ This enables:
                     │  Reviewer Agent     │
                     └───────┬───────┬─────┘
                             │       │
-                 Approved   │       │  Issues Found
+                    Approved│       │Issues Found
+                            │       │
                             ▼       ▼
-                      Executor    Fixer
-                           │         │
-                           │         │
-                           ▼         │
-                     Tester Agent ◄──┘
+                       Executor   Fixer
+                           │       │
+                           │       │
+                           ▼       │
+                       Tester ◄─────┘
                            │
-                    Passed? │
-                      Yes   ▼
-                           END
+                     Tests Passed?
+                       │       │
+                      Yes      No
+                       │       │
+                       ▼       ▼
+                   Publisher  Fixer
+                       │
+                       ▼
+                  GitHub Repository
 ```
 
 ---
@@ -244,11 +353,23 @@ Approved       Needs Fix
       ▼           ▼
 Execution     Automatic Repair
       │           │
-      └─────┬─────┘
-            ▼
-Functional Testing
-            │
-            ▼
+      ▼           │
+Functional     │
+Testing ◄───────┘
+      │
+      ▼
+Tests Passed
+      │
+      ▼
+Git Initialization
+      │
+      ▼
+Commit
+      │
+      ▼
+GitHub Push
+      │
+      ▼
 Final Project Delivery
 ```
 
@@ -262,9 +383,10 @@ Final Project Delivery
 | 🏗 Architect | Converts the plan into an implementation blueprint and file structure |
 | 💻 Coder | Implements the project incrementally using filesystem tools |
 | 🔍 Reviewer | Performs independent code review and detects implementation issues |
-| 🔧 Fixer | Repairs only the affected files while preserving existing functionality |
+| 🔧 Fixer | Repairs affected files while preserving existing functionality |
 | ⚙ Executor | Builds or executes the generated project depending on the technology stack |
-| 🧪 Tester | Validates the final project against the original user requirements |
+| 🧪 Tester | Validates the generated project against the original user requirements |
+| 🚀 Publisher | Initializes Git, commits the generated project and publishes it to GitHub |
 
 ---
 
@@ -284,6 +406,10 @@ Final Project Delivery
 | Functional Testing | ✅ |
 | Typed State Management | ✅ |
 | Conditional Agent Routing | ✅ |
+| Multi-LLM Support | ✅ |
+| Automatic Git Initialization | ✅ |
+| Automatic Git Commit | ✅ |
+| Automatic GitHub Publishing | ✅ |
 
 ---
 
@@ -295,7 +421,7 @@ Final Project Delivery
 |------------|---------|
 | LangGraph | Multi-agent workflow orchestration |
 | LangChain | Agent creation & tool calling |
-| Groq GPT-OSS-120B | Primary reasoning model |
+| Multiple LLM Models | Specialized reasoning across different agents |
 | Pydantic | Structured outputs & state validation |
 
 ---
@@ -306,7 +432,7 @@ Final Project Delivery
 |------------|---------|
 | Python | Core programming language |
 | pathlib | Secure filesystem operations |
-| subprocess | Project execution |
+| subprocess | Project execution and command handling |
 | dotenv | Environment variable management |
 
 ---
@@ -315,22 +441,22 @@ Final Project Delivery
 
 | Tool | Purpose |
 |------|---------|
-| read_file() | Reads project files |
-| write_file() | Creates & updates project files |
-| list_files() | Lists generated project files |
-| get_current_directory() | Returns working directory |
-| run_cmd() | Executes generated projects |
+| `read_file()` | Reads project files |
+| `write_file()` | Creates & updates project files |
+| `list_files()` | Lists generated project files |
+| `get_current_directory()` | Returns working directory |
+| `run_cmd()` | Executes shell commands and generated projects |
 
 ---
 
-## 🏗 Development Tools
+## 🔧 Development & Publishing
 
-| Tool | Purpose |
-|------|---------|
-| VS Code | Development IDE |
-| Git | Version Control |
-| GitHub | Repository Hosting |
-| pip | Package Management |
+| Technology | Purpose |
+|------------|---------|
+| Git | Version control |
+| GitHub | Repository hosting and project publishing |
+| VS Code | Development environment |
+| pip | Package management |
 
 ---
 
@@ -354,19 +480,26 @@ Reviewer
  ┌──┴───────────────┐
  │                  │
  ▼                  ▼
-Fixer          Executor
+Fixer            Executor
  │                  │
- └──────────────┐   │
-                ▼   ▼
-               Tester
-                  │
-             Passed?
-          ┌────┴─────┐
-          ▼          ▼
-         END      Fix Again
+ │                  ▼
+ │                Tester
+ │                  │
+ └──────────────────┤
+                    │
+              Tests Passed?
+               ┌────┴─────┐
+               │          │
+              Yes         No
+               │          │
+               ▼          ▼
+           Publisher     Fixer
+               │
+               ▼
+              END
 ```
 
-Unlike linear prompting, LangGraph enables:
+LangGraph enables:
 
 - Conditional routing
 - Retry mechanisms
@@ -374,6 +507,7 @@ Unlike linear prompting, LangGraph enables:
 - Self-healing execution loops
 - Stateful reasoning
 - Scalable workflows
+- End-to-end automation
 
 ---
 
@@ -390,10 +524,13 @@ TaskPlan
    ▼
 CoderState
    │
+   ├── user_prompt
+   ├── task_plan
    ├── current_step_idx
    ├── generated_files
    ├── fix_attempts
-   └── test_attempts
+   ├── test_attempts
+   └── published
    │
    ▼
 ReviewResult
@@ -403,6 +540,9 @@ ExecutionResult
    │
    ▼
 TestResult
+   │
+   ▼
+Publish Status
 ```
 
 Using structured state greatly improves:
@@ -412,6 +552,7 @@ Using structured state greatly improves:
 - Maintainability
 - Predictability
 - Debugging
+- Communication between agents
 
 ---
 
@@ -424,7 +565,7 @@ Using structured state greatly improves:
        Planner Agent
                │
                ▼
-      Structured Plan
+       Structured Plan
                │
                ▼
      Architect Agent
@@ -442,17 +583,22 @@ Generated Project Files
       Reviewer Agent
       ┌────────┴─────────┐
       ▼                  ▼
- Approved           Needs Fix
+ Approved            Needs Fix
       │                  │
       ▼                  ▼
- Executor         Fixer Agent
+ Executor          Fixer Agent
       │                  │
-      └──────────┬───────┘
-                 ▼
-          Tester Agent
-                 │
-                 ▼
-          Final Delivery
+      ▼                  │
+ Tester ◄────────────────┘
+      │
+      ▼
+ Tests Passed
+      │
+      ▼
+ Publisher Agent
+      │
+      ▼
+ GitHub Repository
 ```
 
 ---
@@ -470,18 +616,88 @@ Unlike ordinary code generators, Coder interacts directly with the operating sys
       ┌───────────┼────────────┐
       ▼           ▼            ▼
  read_file()  write_file()  list_files()
-      │
-      ▼
-generated_project/
-      │
-      ├── index.html
-      ├── style.css
-      ├── script.js
-      ├── app.py
-      └── ...
+      │           │            │
+      └───────────┼────────────┘
+                  ▼
+          generated_project/
+                  │
+                  ├── index.html
+                  ├── style.css
+                  ├── script.js
+                  ├── app.py
+                  └── ...
+                  │
+                  ▼
+               run_cmd()
+                  │
+                  ▼
+             Validation
 ```
 
-This enables the AI to generate real software projects instead of simply returning text.
+This enables the AI to generate and manipulate real software projects instead of simply returning code as text.
+
+---
+
+# 🚀 Git Publishing Pipeline
+
+One of the major additions in the current version is automatic project publishing.
+
+```text
+Generated Project
+        │
+        ▼
+Check Git Repository
+        │
+        ▼
+git init
+        │
+        ▼
+git add .
+        │
+        ▼
+git commit
+        │
+        ▼
+git branch -M main
+        │
+        ▼
+git push
+        │
+        ▼
+GitHub Repository
+```
+
+The Publisher Agent executes the final version-control workflow after successful testing.
+
+This allows Coder to move from local project generation to actual repository delivery.
+
+---
+
+# 🧠 Multi-LLM Support
+
+Coder is not dependent on a single LLM.
+
+The architecture supports configuring different models for different engineering responsibilities.
+
+```text
+                 Multi-LLM Layer
+                       │
+        ┌──────────────┼──────────────┐
+        │              │              │
+        ▼              ▼              ▼
+     Model A        Model B        Model C
+        │              │              │
+        └──────────────┼──────────────┘
+                       │
+                       ▼
+              Specialized Agents
+                       │
+        ┌──────────────┼──────────────┐
+        ▼              ▼              ▼
+     Planner        Coder          Tester
+```
+
+This makes the system more flexible and allows models to be selected according to the requirements of individual agent tasks.
 
 ---
 
@@ -542,10 +758,16 @@ Automatic Bug Fixing
 Execution
       │
       ▼
-Testing
+Functional Testing
       │
       ▼
-Final Project
+Git Initialization
+      │
+      ▼
+Commit & Push
+      │
+      ▼
+GitHub Repository
 ```
 
 ---
@@ -593,40 +815,46 @@ Test
 
 ↓
 
-Deliver
+Publish
+
+↓
+
+GitHub Repository
 ```
 
 ---
 
 # 🧠 Pydantic Schemas
 
-The entire workflow relies on strongly typed schemas.
+The workflow relies on strongly typed schemas to maintain reliable communication between agents.
 
 ```text
 Plan
 │
-├── name
+├── project_name
 ├── description
-├── techstack
+├── tech_stack
 ├── features
-└── files
+└── ...
 
 ↓
 
 TaskPlan
 │
-├── implementation_steps
-└── plan
+├── plan
+└── implementation_steps
 
 ↓
 
 CoderState
 │
+├── user_prompt
 ├── task_plan
 ├── current_step_idx
 ├── generated_files
 ├── fix_attempts
-└── test_attempts
+├── test_attempts
+└── published
 
 ↓
 
@@ -639,13 +867,19 @@ ExecutionResult
 ↓
 
 TestResult
+
+↓
+
+Publish Status
 ```
 
-Instead of exchanging raw text between agents, each stage passes validated objects, significantly reducing hallucinations and malformed outputs.
+Instead of exchanging raw text between agents, each stage passes validated objects, significantly reducing malformed outputs and improving workflow reliability.
 
 ---
 
 # 📸 Demo
+
+> Demo screenshots and videos will be added here.
 
 ---
 
@@ -700,23 +934,47 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root.
 
+Configure the API keys required by the LLM providers/models enabled in your current configuration.
+
+For example:
+
 ```env
 GROQ_API_KEY=your_groq_api_key
 ```
 
-Example:
+Additional provider keys can be configured depending on the models selected in the application.
 
-```env
-GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+> **Important:** Never commit API keys or other secrets to GitHub.
+
+---
+
+# 🧰 GitHub Publishing Requirements
+
+Since Coder can automatically publish generated projects to GitHub, make sure Git is installed and configured on your system.
+
+Verify Git installation:
+
+```bash
+git --version
 ```
 
-> **Important:** Never commit your API keys to GitHub.
+Configure your Git identity if required:
+
+```bash
+git config --global user.name "Your Name"
+```
+
+```bash
+git config --global user.email "your-email@example.com"
+```
+
+The machine running Coder must also have the appropriate GitHub authentication and repository permissions configured for automatic pushing.
 
 ---
 
 # ▶ Running Coder
 
-Simply execute
+Simply execute:
 
 ```bash
 python main.py
@@ -740,10 +998,13 @@ Coder will automatically:
 - Generate source code
 - Review the implementation
 - Fix detected issues
-- Execute the project (when applicable)
+- Execute the project when applicable
 - Test the generated software
+- Initialize Git
+- Commit the project
+- Push the project to GitHub
 
-without requiring any additional prompts.
+without requiring additional development prompts.
 
 ---
 
@@ -776,7 +1037,7 @@ Build a modern React expense tracker with charts.
 ### 🤖 AI
 
 ```text
-Build a chatbot using Python and OpenAI.
+Build a chatbot using Python and an LLM API.
 ```
 
 ---
@@ -820,7 +1081,7 @@ Generating script.js ✔
 
 ↓
 
-Review Passed ✔
+Code Review ✔
 
 ↓
 
@@ -832,7 +1093,19 @@ Testing Passed ✔
 
 ↓
 
-Project Delivered ✔
+Initializing Git ✔
+
+↓
+
+Creating Commit ✔
+
+↓
+
+Pushing to GitHub ✔
+
+↓
+
+PROJECT PUBLISHED ✔
 ```
 
 ---
@@ -848,6 +1121,12 @@ Transforms user requirements into structured software plans.
 ## ✅ Multi-Agent Collaboration
 
 Independent AI engineers collaborate using LangGraph.
+
+---
+
+## ✅ Multi-LLM Support
+
+Multiple LLM models/providers can be integrated into the workflow.
 
 ---
 
@@ -877,13 +1156,13 @@ Independent reviewer validates generated projects.
 
 ## ✅ Self-Healing Workflow
 
-Detected issues are automatically repaired.
+Detected issues are automatically repaired through iterative feedback loops.
 
 ---
 
 ## ✅ Project Execution
 
-Supports execution of Python and React projects.
+Generated projects can be executed or validated depending on their technology stack.
 
 ---
 
@@ -893,9 +1172,15 @@ Generated software is evaluated against the original user requirements.
 
 ---
 
+## ✅ Automatic Git Publishing
+
+Generated projects can be initialized, committed and pushed to GitHub automatically.
+
+---
+
 ## ✅ Extensible Architecture
 
-New AI agents can easily be integrated into the LangGraph workflow.
+New AI agents and models can be integrated into the LangGraph workflow.
 
 ---
 
@@ -903,22 +1188,22 @@ New AI agents can easily be integrated into the LangGraph workflow.
 
 Coder is designed as a long-term autonomous software engineering platform.
 
-Upcoming features include:
+Future capabilities include:
 
-- 🤖 Multi-LLM Routing (Groq, OpenAI, Gemini, Claude)
-- 🧠 Long-Term Memory
+- 🧠 Long-Term Project Memory
+- 🌐 Web Browsing and Documentation Retrieval
 - 🧪 Automatic Unit Test Generation
-- 🔄 Integration Testing
-- 📦 Git Repository Initialization
-- 💬 Automatic Commit Messages
-- 🌳 Branch Management
-- 🐳 Dockerized Execution
-- ☁ One-Click Deployment
-- 👥 Multi-Agent Discussions
-- 🧠 Cost-Aware Model Routing
+- 🔄 Advanced Integration Testing
+- 🐳 Dockerized Project Execution
+- ☁ One-Click Cloud Deployment
+- 👥 Collaborative Multi-Agent Discussions
+- ⚡ Cost-Aware Model Routing
 - 📈 Performance Analytics
 - 🔌 Plugin Ecosystem
 - 🔒 Secure Sandboxed Code Execution
+- 🌳 Advanced Git Branch Management
+- 📦 Project Versioning and Iterative Development
+- 🏗 More Technology Stack Support
 
 ---
 
@@ -927,6 +1212,30 @@ Upcoming features include:
 Unlike conventional AI coding assistants that generate code in a single response, **Coder models the complete software engineering lifecycle.**
 
 It separates responsibilities across specialized AI agents that collaborate just like a real engineering team.
+
+The system does not stop after generating code.
+
+It can:
+
+```text
+Understand
+   ↓
+Plan
+   ↓
+Architect
+   ↓
+Code
+   ↓
+Review
+   ↓
+Fix
+   ↓
+Execute
+   ↓
+Test
+   ↓
+Publish
+```
 
 This architecture makes software generation:
 
@@ -952,7 +1261,7 @@ If you'd like to improve Coder:
 4. Push the branch.
 5. Open a Pull Request.
 
-Whether it's improving prompts, optimizing workflows, adding new agents, or fixing bugs, every contribution is appreciated.
+Whether it's improving prompts, optimizing workflows, adding new agents, integrating new models, or fixing bugs, every contribution is appreciated.
 
 ---
 
@@ -981,6 +1290,8 @@ This project builds upon ideas and technologies from:
 - Groq
 - Pydantic
 - Python
+- Git
+- GitHub
 - Open Source AI Community
 
 Special thanks to the creators and contributors of these amazing technologies that make autonomous AI systems possible.
@@ -991,7 +1302,7 @@ Special thanks to the creators and contributors of these amazing technologies th
 
 # ⭐ If you like this project, don't forget to Star the repository!
 
-### Built with ❤️ using LangGraph, LangChain, Python & Groq
+### Built with ❤️ using LangGraph, LangChain, Python & Multiple LLMs
 
 ### *"The future of software engineering isn't a single AI writing code—it's intelligent agents collaborating to build, review, test, and improve software autonomously."*
 
