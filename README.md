@@ -4,7 +4,7 @@
 
 ### *An Autonomous Multi-Agent AI Software Engineering System Built with LangGraph*
 
-**Plan. Architect. Code. Review. Fix. Execute. Test. — Completely Autonomous.**
+**Plan. Architect. Code. Review. Fix. Execute. Test. Publish — Completely Autonomous.**
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-blue?style=flat-square)](https://www.langchain.com/langgraph)
