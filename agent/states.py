@@ -35,8 +35,10 @@ class CoderState(BaseModel):
     test_attempts: int = Field(
     0,
     description="Number of automatic testing retries"
-)
-
+    )
+    published: bool = False
+    user_prompt: str
+  
 class ReviewIssue(BaseModel):
     filepath: str
     issue: str
@@ -56,6 +58,6 @@ class ExecutionResult(BaseModel):
 
 class TestResult(BaseModel):
     passed: bool
-    failed_tests: list[str] =[]
-    passed_tests: list[str] =[]
-    suggestions: list[str]=""
+    failed_tests: list[str] = Field(default_factory=list)
+    passed_tests: list[str] = Field(default_factory=list)
+    suggestions: list[str]= Field(default_factory=list)

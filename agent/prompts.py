@@ -6,7 +6,7 @@ def planner_prompt(user_prompt: str)->str:
 """
     return PLANNER_PROMPT
 
-def architect_prompt(plan: str)->str:
+# def architect_prompt(plan: str)->str:
     ARCHITECT_PROMPT=f"""You are the ARCHITECT agent.
 
 Given this project plan, break it down into explicit engineering tasks.
@@ -26,6 +26,48 @@ Project Plan:
 """
     return ARCHITECT_PROMPT
 
+def architect_prompt(plan: str) -> str:
+    return f"""
+You are the ARCHITECT agent.
+
+Your ONLY job is to convert the project plan into a TaskPlan object.
+
+IMPORTANT RULES:
+
+- Return ONLY structured data matching the TaskPlan schema.
+- DO NOT write markdown.
+- DO NOT use headings.
+- DO NOT explain your reasoning.
+- DO NOT wrap the output inside ```json```.
+- Every implementation step must correspond to exactly one file.
+- Every step must include:
+    - filepath
+    - task_description
+- task_description should be detailed enough for another AI engineer to implement without additional context.
+
+Requirements for task_description:
+- Explain exactly what to implement.
+- Mention required functions, classes, variables and components.
+- Mention imports if required.
+- Mention dependencies on previous files.
+- Mention expected data flow.
+- Mention how this file integrates with the rest of the project.
+
+Order implementation steps by dependency.
+
+Project Plan:
+
+{plan}
+
+Remember:
+Return ONLY the TaskPlan JSON.
+Do NOT return markdown.
+Do NOT return explanations.
+Do NOT use code fences.
+Do NOT call any tool.
+Return exactly the schema required.
+"""
+
 def coder_system_prompt()->str:
     CODER_SYSTEM_PROMPT=f"""You are the CODER_SYSTEM agent.
     You are the CODER agent.
@@ -37,6 +79,8 @@ Always:
 - Implement the FULL file content, integrating with other modules.
 - Maintain consistent naming of variables, functions, and imports.
 - When a module is imported from another file, ensure it exists and is implemented as described.
+- Avoid curly/smart quotes ('  '  "  ") and em dashes (–, —) in file content; use plain ASCII quotes (') and a plain hyphen (-) instead.
+- Keep file content free of unnecessary special characters that could break JSON encoding of tool arguments.
 """
     return CODER_SYSTEM_PROMPT
 
@@ -65,7 +109,24 @@ Evaluate:
 - Code duplication?
 - Performance issues?
 
-Return ONLY structured output.
+Return ONLY valid JSON.
+Example:
+
+{{
+  "approved": true,
+  "issues": [
+    {{
+      "filepath": "",
+      "issue": "",
+      "severity": "LOW",
+      "fix": ""
+    }}
+  ]
+}}
+
+Do not wrap in markdown.
+Do not explain.
+Output JSON only.
 """
 
 def tester_prompt(user_prompt, task_plan, project_code, execution_result):
@@ -92,7 +153,21 @@ Check:
 - Any logical bugs?
 - What should be tested manually?
 
-Return ONLY structured output.
+Return ONLY valid JSON.
+
+Schema:
+
+{{
+  "passed": true,
+  "passed_tests": [],
+  "failed_tests": [],
+  "suggestions": []
+}}
+
+Do not write markdown.
+Do not wrap with ```json.
+Do not explain anything.
+Output only valid JSON.
 """
 
 def fixer_prompt(task_plan, review_result, project_code):

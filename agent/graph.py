@@ -8,44 +8,57 @@ from langchain_groq.chat_models import ChatGroq
 from agent.prompts import *
 from agent.tools import *
 from agent.states import  *
+import json, os
 load_dotenv()
 
 # set_debug(True)
 #set_verbose(True)
-llm = ChatGroq(model="openai/gpt-oss-120b")
+planner_llm = ChatGroq(model="llama-3.3-70b-versatile",
+               temperature=0)
+architect_llm = ChatGroq(model="llama-3.3-70b-versatile",
+               temperature=0)
+coder_llm = ChatGroq(model="openai/gpt-oss-120b",
+               temperature=0)
+reviewer_llm = ChatGroq(model="llama-3.3-70b-versatile",
+               temperature=0)
+fixer_llm = ChatGroq(model="openai/gpt-oss-120b",
+               temperature=0)
+tester_llm = ChatGroq(model="llama-3.1-8b-instant",
+               temperature=0)
 
 def planner_agent(state: dict) -> dict:
     """Converts user prompt into a structured Plan"""
     user_prompt = state["user_prompt"]
-    resp = llm.with_structured_output(Plan).invoke(
+    resp = planner_llm.with_structured_output(Plan).invoke(
         planner_prompt(user_prompt)
     )
     if resp is None:
         raise ValueError("Planner did not return a valid response.")
-    return {"plan": resp}
+    return {"plan": resp, "user_prompt":user_prompt}
 
 def architect_agent(state: dict) -> dict:
     """"Creates TaskPlan from Plan"""
     plan:Plan = state["plan"]
-    resp=llm.with_structured_output(TaskPlan).invoke(
-        architect_prompt(plan=plan.model_dump_json())
+    resp=architect_llm.with_structured_output(TaskPlan).invoke(
+        architect_prompt(plan=plan.model_dump_json(indent=2))
     )
     if resp is None:
         raise ValueError("Architect did not return a valid response.")
     resp.plan=plan
     # print(resp.model_dump_json())
-    return {"task_plan": resp}
+    return {"task_plan": resp,  "user_prompt": state["user_prompt"]}
 
 def coder_agent(state: dict) -> dict:
     """Langgraph tool-using coder agent"""
     coder_state:CoderState = state.get("coder_state")
     if coder_state is None:
-        coder_state= CoderState(task_plan=state["task_plan"],current_step_idx=0)
+        coder_state= CoderState(user_prompt=state["user_prompt"],task_plan=state["task_plan"],current_step_idx=0)
     steps = coder_state.task_plan.implementation_steps
     if coder_state.current_step_idx >= len(steps):
         return {
         "coder_state": coder_state,
-        "status": "DONE"
+        "status": "DONE",
+        "user_prompt": state["user_prompt"]
     }
     current_task= steps[coder_state.current_step_idx]
     existing_content=read_file.invoke({"path": current_task.filepath})
@@ -57,7 +70,7 @@ def coder_agent(state: dict) -> dict:
         "Use write_file(path,content) to save your changes."
     )
     coder_tools=[read_file,write_file,list_files,get_current_directory]
-    react_agent=create_agent(llm,coder_tools)
+    react_agent=create_agent(coder_llm,coder_tools)
     for attempt in range(3):
         try:
             result=react_agent.invoke({"messages":     
@@ -73,11 +86,12 @@ def coder_agent(state: dict) -> dict:
             status = "DONE" if coder_state.current_step_idx >= len(steps) else "CODING"
             return {
     "coder_state": coder_state,
-    "status": status
+    "status": status,
+    "user_prompt": state["user_prompt"]
 }
         except Exception as e:
             print(f"Coder step failed for {current_task.filepath}: {e}")
-    return {"coder_state":coder_state, "status":"FAILED"}
+    return {"coder_state":coder_state, "status":"FAILED","user_prompt": state["user_prompt"]}
 
 def review_agent(state: dict)-> dict:
     """Code review agent"""
@@ -87,11 +101,11 @@ def review_agent(state: dict)-> dict:
     for file in coder_state.generated_files:
         content=read_file.invoke({"path":file})
         project_code+= (f"===={file}====\n{content}\n")
-    result = llm.with_structured_output(ReviewResult).invoke(
+    result = reviewer_llm.with_structured_output(ReviewResult).invoke(
         reviewer_prompt(task_plan, project_code)
     )
     print(result.model_dump_json(indent=2))
-    return {"coder_state":coder_state,"review_result": result}
+    return {"coder_state":coder_state,"review_result": result,"user_prompt": state["user_prompt"]}
 
 def fixer_agent(state: dict):
     coder_state = state["coder_state"]
@@ -105,28 +119,40 @@ def fixer_agent(state: dict):
     if review_result.approved:
         return {
             "coder_state": coder_state,
-            "fix_status": "SKIPPED"
+            "fix_status": "SKIPPED", 
+            "user_prompt": state["user_prompt"]
         }
     coder_state.fix_attempts += 1
     fix_tools = [read_file,write_file, list_files,get_current_directory]
-    react_agent=create_agent(llm,fix_tools)
-    react_agent.invoke({
+    react_agent=create_agent(fixer_llm,fix_tools)
+    for attempt in range(3):
+        try:
+            react_agent.invoke({
         "messages" :[{
             "role":"system",
             "content":"You are a software maintenance engineer."
         },
         {
             "role":"user",
-            "content": fixer_prompt(coder_state.task_plan, project_code,review_result)
+            "content": fixer_prompt(coder_state.task_plan,review_result, project_code)
         }
         ]
     })
-    print(result)
-    return{
+        # print(result)
+            return{
         "coder_state": coder_state,
-        "fix_status": "DONE"
+        "fix_status": "DONE",
+        "user_prompt": state["user_prompt"]
+    }
+        except Exception as e:
+            print(f"Fixer attempt {attempt+1} failed: {e}")
+    return{
+        "coder_state":coder_state,
+        "fix_status":"FAILED",
+        "user_prompt": state["user_prompt"]
     }
 
+    
 def executor_agent(state: dict)->dict:
     coder_state = state["coder_state"]
     tech = coder_state.task_plan.plan.techstack.lower()
@@ -140,12 +166,15 @@ def executor_agent(state: dict)->dict:
         })
     elif "html" in tech:
         return {
+            "coder_state":coder_state,
             "execution_result": ExecutionResult(
                 success=True,
                 exit_code=0,
                 stdout="Static project - execution skipped.",
                 stderr=""
-            )
+            ),
+            "user_prompt": state["user_prompt"],
+            "review_result": state.get("review_result")
         }
     else:
         code, out, err = 1, "", f"Unsupported tech stack: {tech}"
@@ -156,7 +185,9 @@ def executor_agent(state: dict)->dict:
             exit_code=code,
             stdout=out,
             stderr=err
-        )
+        ),
+        "user_prompt": state["user_prompt"],
+        "review_result": state.get("review_result")
     }
 
 def tester_agent(state: dict):
@@ -167,20 +198,83 @@ def tester_agent(state: dict):
             f"\n\n===== {file} =====\n"
             + read_file.invoke({"path": file})
         )
-    result = llm.with_structured_output(TestResult).invoke(
-        tester_prompt(
-            state["user_prompt"],
-            coder_state.task_plan,
-            project_code,
-            state["execution_result"]
-        )
+    # result = tester_llm.with_structured_output(TestResult).invoke(
+    #     tester_prompt(
+    #         coder_state.user_prompt,
+    #         coder_state.task_plan,
+    #         project_code,
+    #         state["execution_result"]
+    #     )
+    # )
+    resp = tester_llm.invoke(
+    tester_prompt(
+        coder_state.user_prompt,
+        coder_state.task_plan,
+        project_code,
+        state["execution_result"]
     )
+)
+    text = resp.content.strip()
+
+    if text.startswith("```"):
+        text = text.replace("```json", "")
+        text = text.replace("```", "")
+        text = text.strip()
+    data = json.loads(text)
+    result = TestResult.model_validate(data)
     coder_state.test_attempts += 1
+    git_status = None
+    if result.passed:
+        git_status = auto_git_push(
+        message=f"Auto-generated project: {coder_state.user_prompt}"
+    )
+
     return {
         "coder_state":coder_state,
-        "test_result": result
+        "test_result": result,
+        "git_status": git_status,
+        "user_prompt": state["user_prompt"],
+        "review_result": state.get("review_result")
     }
-
+    
+def publisher_agent(state: dict):
+    coder_state = state["coder_state"]
+    PROJECT_DIR= PROJECT_ROOT 
+    repo_url = os.getenv("GENERATED_PROJECT_REMOTE_URL")
+    cmds = [
+        "git add .",
+        f'git commit -m "Initial commit: {coder_state.user_prompt}"',
+        "git branch -M main",
+        "git push -u origin main",
+    ]
+    logs = []
+    if not (PROJECT_DIR / ".git").exists():
+        run_cmd.invoke({"cmd":"git init","cwd":str(PROJECT_DIR)})
+    if repo_url and not has_git_remote():
+        run_cmd.invoke({"cmd": f"git remote add origin {repo_url}", "cwd": str(PROJECT_DIR)})
+    for cmd in cmds:
+        code, out, err = run_cmd.invoke({"cmd": cmd,"cwd": str(PROJECT_DIR)})
+        logs.append({
+            "cmd": cmd,
+            "exit_code": code,
+            "stdout": out,
+            "stderr": err
+        })
+        if code != 0:
+            return {
+                "coder_state": coder_state,
+                "publish_status": "FAILED",
+                "publish_logs": logs,
+                "user_prompt": state["user_prompt"]
+            }
+    coder_state.published = True
+    return {
+        "coder_state": coder_state,
+        "publish_status": "DONE",
+        "publish_logs": logs,
+        "user_prompt": state["user_prompt"]
+    }
+    
 graph=StateGraph(dict)
 graph.add_node("planner",planner_agent)
 graph.add_node("architect",architect_agent)
@@ -189,6 +283,7 @@ graph.add_node("reviewer",review_agent)
 graph.add_node("fixer",fixer_agent)
 graph.add_node("executor", executor_agent)
 graph.add_node("tester", tester_agent)
+graph.add_node("publisher", publisher_agent)
 graph.add_conditional_edges(
     "reviewer",
     lambda s: ("executor" if s["review_result"].approved else "fixer" if s["coder_state"].fix_attempts<3 else "executor"),
@@ -201,6 +296,7 @@ graph.add_edge("planner","architect")
 graph.add_edge("architect","coder")
 graph.add_edge("fixer","reviewer")
 graph.add_edge("executor", "tester")
+graph.add_edge("publisher",END)
 graph.add_conditional_edges(
     "coder",
     lambda s: "reviewer" if s.get("status") == "DONE"  else "coder",
@@ -209,17 +305,19 @@ graph.add_conditional_edges(
 graph.add_conditional_edges(
     "tester",
     lambda s: (
-        "END"
+        "publisher"
         if s["test_result"].passed
         else "fixer"
         if s["coder_state"].test_attempts < 2
         else "END"
     ),
     {
-        "END": END,
-        "fixer": "fixer"
+        "publisher": "publisher",
+        "fixer": "fixer",
+        "END":END
     }
 )
+
 graph.set_entry_point("planner")
 agent=graph.compile()
 

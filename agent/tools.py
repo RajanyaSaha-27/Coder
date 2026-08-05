@@ -56,9 +56,9 @@ def list_files(directory: str = ".") -> str:
     return "\n".join(files) if files else "No files found."
 
 @tool
-def run_cmd(cmd: str, cwd: str = None, timeout: int = 30) -> Tuple[int, str, str]:
+def run_cmd(cmd: str, cwd: str = ".", timeout: int = 30) -> Tuple[int, str, str]:
     """Runs a shell command in the specified directory and returns the result."""
-    cwd_dir = safe_path_for_project(cwd) if cwd else PROJECT_ROOT
+    cwd_dir = PROJECT_ROOT/cwd
     res = subprocess.run(cmd, shell=True, cwd=str(cwd_dir), capture_output=True, text=True, timeout=timeout)
     return res.returncode, res.stdout, res.stderr
 
@@ -66,3 +66,34 @@ def run_cmd(cmd: str, cwd: str = None, timeout: int = 30) -> Tuple[int, str, str
 def init_project_root():
     PROJECT_ROOT.mkdir(parents=True, exist_ok=True)
     return str(PROJECT_ROOT)
+
+def has_git_remote(remote_name: str = "origin") -> bool:
+    result = subprocess.run(
+        f"git remote get-url {remote_name}",
+        shell=True,
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True
+    )
+    return result.returncode == 0
+
+def auto_git_push(message : str):
+    if not has_git_remote():
+        return False, "No 'origin' remote configured on generated_project — skipping push."
+    commands = [
+        "git add .",
+        f'git commit -m "{message}"',
+        "git push origin main"
+    ]
+
+    for cmd in commands:
+        result = subprocess.run(
+            cmd,
+            shell=True,
+            cwd=str(PROJECT_ROOT),
+            capture_output=True,
+            text=True
+        )
+        if result.returncode != 0:
+            return False, result.stderr
+    return True, "Git push successful."
